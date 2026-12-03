@@ -25,6 +25,8 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4M6.6 6.6A16.6 16.6 0 002 12s3.5 7 10 7a9.6 9.6 0 004.2-1M9.9 9.9a3 3 0 004.2 4.2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
 };
 function ico(name) {
@@ -97,6 +99,18 @@ const searchBox = (inp) => h('label', { class: 'search' }, ico('search'), inp);
 function field(label, input, hint) {
   return h('div', { class: 'field' }, h('label', {}, label), input, hint && h('small', {}, hint));
 }
+function pinField(label, input, hint) {
+  const btn = h('button', { type: 'button', class: 'pin-eye', 'aria-label': 'Lihat PIN', 'aria-pressed': 'false', title: 'Lihat PIN' }, ico('eye'));
+  btn.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? 'Sembunyikan PIN' : 'Lihat PIN');
+    btn.title = show ? 'Sembunyikan PIN' : 'Lihat PIN';
+    btn.replaceChildren(ico(show ? 'eyeoff' : 'eye'));
+  });
+  return h('div', { class: 'field' }, h('label', {}, label), h('div', { class: 'pin-wrap' }, input, btn), hint && h('small', {}, hint));
+}
 function errBox() { return h('div', { class: 'err', role: 'alert', hidden: true }); }
 function showErr(box, msg) { box.textContent = msg; box.hidden = false; }
 function busy(btn, on, label) { btn.disabled = on; if (label) btn.firstChild && (btn.lastChild.textContent = on ? 'Memproses…' : label); }
@@ -148,7 +162,7 @@ function loginForm() {
     e.preventDefault(); err.hidden = true; btn.disabled = true;
     try { await api('POST', '/auth/login', { id: nim.value.trim(), pin: pin.value }); closeModal(); await boot('#/akun'); }
     catch (x) { showErr(err, x.message); } finally { btn.disabled = false; }
-  } }, err, field('NIM atau Email', nim), field('PIN', pin),
+  } }, err, field('NIM atau Email', nim), pinField('PIN', pin),
   h('div', { class: 'forgot' }, h('button', { type: 'button', class: 'lnk-forgot', onclick: forgotPinModal }, ico('key'), 'Lupa PIN?')), btn);
 }
 function forgotPinModal() {
@@ -187,8 +201,8 @@ function resetPinModal(token) {
       authModal('masuk');
     } catch (x) { showErr(err, x.message); btn.disabled = false; }
   } }, err,
-  field('PIN baru', n1, '6–32 karakter, jangan berupa angka berurutan atau berulang.'),
-  field('Konfirmasi PIN baru', n2), btn);
+  pinField('PIN baru', n1, '6–32 karakter, jangan berupa angka berurutan atau berulang.'),
+  pinField('Konfirmasi PIN baru', n2), btn);
   openModal(h('div', {}, closeBtn(), h('h3', {}, 'Buat PIN baru'), h('p', { class: 'sub' }, 'Masukkan PIN baru untuk akun Anda.'), form));
 }
 function registerForm() {
@@ -198,9 +212,12 @@ function registerForm() {
   const idf = identityFields();
   const file = docInput(); file.required = true;
   const pin = h('input', { type: 'password', required: true, minlength: 6, maxlength: 32, autocomplete: 'new-password' });
+  const pin2 = h('input', { type: 'password', required: true, minlength: 6, maxlength: 32, autocomplete: 'new-password' });
   const btn = h('button', { class: 'btn block', type: 'submit' }, 'Daftar & Masuk');
   const form = h('form', { onsubmit: async (e) => {
-    e.preventDefault(); err.hidden = true; btn.disabled = true;
+    e.preventDefault(); err.hidden = true;
+    if (pin.value !== pin2.value) return showErr(err, 'Konfirmasi PIN tidak sama dengan PIN.');
+    btn.disabled = true;
     try {
       const docBase64 = await fileToBase64(file.files[0]);
       await api('POST', '/auth/register', { nim: nim.value.trim(), email: email.value.trim(), ...idf.values(), pin: pin.value, docBase64 });
@@ -208,7 +225,7 @@ function registerForm() {
     } catch (x) { showErr(err, x.message); } finally { btn.disabled = false; }
   } }, err,
   field('NIM', nim), field('Email', email, 'Bisa dipakai untuk masuk ke akun Anda, selain NIM.'), idf.nodes, field('Berkas bukti kelulusan', file, DOC_HINT),
-  field('Buat PIN', pin, '6–32 karakter, jangan berupa angka berurutan atau berulang.'), btn,
+  pinField('Buat PIN', pin, '6–32 karakter, jangan berupa angka berurutan atau berulang.'), pinField('Konfirmasi PIN', pin2), btn,
   h('p', { class: 'sub', style: 'margin:12px 0 0;font-size:12px' }, 'Lupa PIN? Datang ke loket dan minta admin mereset PIN Anda.'));
   // Tanda bintang merah pada setiap isian wajib (semua isian di form daftar wajib).
   form.querySelectorAll('.field').forEach((f) => {
