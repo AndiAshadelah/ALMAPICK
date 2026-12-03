@@ -1,5 +1,5 @@
 <?php
-if (($_GET['token'] ?? '') !== 'daab7394b0965591edf9') { http_response_code(404); exit; }
+if (($_GET['token'] ?? '') !== 'masukaja123') { http_response_code(404); exit; }
 require __DIR__ . '/app/bootstrap.php';
 db();
 $pass = ensureAdmin();
