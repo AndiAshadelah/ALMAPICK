@@ -212,15 +212,12 @@ route('POST', '/auth/login', null, function (array $c) {
 
 // Lupa PIN: kirim tautan reset ke email terdaftar. Jawaban selalu sama agar akun tidak bisa ditebak.
 route('POST', '/auth/forgot', null, function (array $c) {
-    $ident = str($c['body']['id'] ?? null, 120, 'NIM atau email');
-    $isEmail = str_contains($ident, '@');
-    if ($isEmail) $ident = mb_strtolower($ident);
+    // Hanya lewat email: NIM tidak diterima agar tautan reset tidak bisa dipicu dengan menebak NIM.
+    $ident = cleanEmail($c['body']['email'] ?? ($c['body']['id'] ?? null));
     $key = 'f:' . $c['ip'];
     guard($key, 5);
     failAttempt($key); // setiap permintaan dihitung (maks. 5 per 10 menit per alamat)
-    $u = $isEmail
-        ? one("SELECT * FROM users WHERE email = ? AND role = 'mahasiswa'", [$ident])
-        : one("SELECT * FROM users WHERE nim = ? AND role = 'mahasiswa'", [$ident]);
+    $u = one("SELECT * FROM users WHERE email = ? AND role = 'mahasiswa'", [$ident]);
     if ($u && $u['active'] && !empty($u['email'])) {
         $token = bin2hex(random_bytes(32));
         q('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?', [$u['id'], nowMs()]);
