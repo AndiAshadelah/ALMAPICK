@@ -318,3 +318,9 @@ form.row .btn{padding:13px 26px}
 .pin-eye:hover{background:var(--blue-50);color:var(--blue-d)}
 .pin-eye:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .pin-eye .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* verifikasi email */
+.email-row{display:flex;gap:8px;align-items:stretch}
+.email-row input{flex:1;min-width:0}
+.send-code{white-space:nowrap;flex:none}
+.field input[inputmode=numeric][maxlength="6"]{letter-spacing:.3em;font-weight:700}
