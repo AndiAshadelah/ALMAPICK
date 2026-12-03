@@ -102,6 +102,17 @@ function sendMailNow(string $to, string $name, string $subject, string $body): b
 {
     $cfg = mailConfig();
     $subject = str_replace(["\r", "\n"], ' ', $subject);
+        $apiKey = (string) getenv('BREVO_API_KEY');
+    if ($apiKey !== '') {
+        try {
+            brevoSend($apiKey, $cfg, $to, $name, $subject, $body);
+            return true;
+        } catch (Throwable $e) {
+            error_log('[almamater] Brevo: ' . $e->getMessage());
+            mailLog('GAGAL KIRIM: ' . $e->getMessage(), $to, $subject, $body);
+            return false;
+        }
+    }
     if (empty($cfg['host'])) { // mode log
         mailLog('LOG - SMTP belum diatur', $to, $subject, $body);
         return true;
