@@ -310,3 +310,11 @@ form.row .btn{padding:13px 26px}
 .forgot-steps li::before{content:counter(fs);flex:none;width:24px;height:24px;border-radius:50%;background:var(--blue-50);color:var(--blue-d);font-weight:800;font-size:12px;display:grid;place-items:center}
 
 .dlhint{margin:8px auto 0;max-width:320px;font-size:12px;color:var(--muted);line-height:1.5}
+
+/* lihat/sembunyikan PIN */
+.pin-wrap{position:relative}
+.field .pin-wrap input{padding-right:48px}
+.pin-eye{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:.15s}
+.pin-eye:hover{background:var(--blue-50);color:var(--blue-d)}
+.pin-eye:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.pin-eye .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
