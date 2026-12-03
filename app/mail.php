@@ -6,6 +6,9 @@ declare(strict_types=1);
 // sehingga fitur tetap bisa diuji/didemokan di localhost.
 
 const RESET_MS = 30 * 60 * 1000;
+const EMAIL_CODE_MS = 10 * 60 * 1000;   // masa berlaku kode verifikasi email
+const EMAIL_CODE_COOLDOWN_MS = 60 * 1000; // jeda minimal kirim ulang
+const EMAIL_CODE_MAX_TRIES = 5;
 
 function mailConfig(): array
 {
