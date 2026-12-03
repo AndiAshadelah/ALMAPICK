@@ -213,6 +213,25 @@ function registerForm() {
   const file = docInput(); file.required = true;
   const pin = h('input', { type: 'password', required: true, minlength: 6, maxlength: 32, autocomplete: 'new-password' });
   const pin2 = h('input', { type: 'password', required: true, minlength: 6, maxlength: 32, autocomplete: 'new-password' });
+  const code = h('input', { required: true, inputmode: 'numeric', pattern: '[0-9]{6}', maxlength: 6, autocomplete: 'one-time-code', placeholder: '6 digit' });
+  const sendBtn = h('button', { type: 'button', class: 'btn soft sm send-code' }, 'Kirim kode');
+  const codeHint = h('small', {}, 'Klik "Kirim kode", lalu ketik kode 6 digit dari email Anda (berlaku 10 menit).');
+  let cd = 0, cdT = null;
+  const tick = () => {
+    if (cd <= 0) { clearInterval(cdT); sendBtn.disabled = false; sendBtn.textContent = 'Kirim ulang'; return; }
+    sendBtn.textContent = `Kirim ulang (${cd--}s)`;
+  };
+  sendBtn.addEventListener('click', async () => {
+    err.hidden = true;
+    if (!email.value.trim() || !email.checkValidity()) { email.reportValidity(); return; }
+    sendBtn.disabled = true; sendBtn.textContent = 'Mengirim…';
+    try {
+      await api('POST', '/auth/email-code', { email: email.value.trim() });
+      codeHint.textContent = `Kode dikirim ke ${email.value.trim()}. Periksa inbox atau folder spam.`;
+      code.focus();
+      cd = 60; tick(); cdT = setInterval(tick, 1000);
+    } catch (x) { showErr(err, x.message); sendBtn.disabled = false; sendBtn.textContent = 'Kirim kode'; }
+  });
   const btn = h('button', { class: 'btn block', type: 'submit' }, 'Daftar & Masuk');
   const form = h('form', { onsubmit: async (e) => {
     e.preventDefault(); err.hidden = true;
@@ -220,11 +239,12 @@ function registerForm() {
     btn.disabled = true;
     try {
       const docBase64 = await fileToBase64(file.files[0]);
-      await api('POST', '/auth/register', { nim: nim.value.trim(), email: email.value.trim(), ...idf.values(), pin: pin.value, docBase64 });
+      await api('POST', '/auth/register', { nim: nim.value.trim(), email: email.value.trim(), ...idf.values(), pin: pin.value, emailCode: code.value.trim(), docBase64 });
       closeModal(); await boot('#/akun'); toast('Pendaftaran terkirim. Menunggu verifikasi petugas.');
     } catch (x) { showErr(err, x.message); } finally { btn.disabled = false; }
   } }, err,
-  field('NIM', nim), field('Email', email, 'Bisa dipakai untuk masuk ke akun Anda, selain NIM.'), idf.nodes, field('Berkas bukti kelulusan', file, DOC_HINT),
+  field('NIM', nim), h('div', { class: 'field' }, h('label', {}, 'Email'), h('div', { class: 'email-row' }, email, sendBtn), h('small', {}, 'Bisa dipakai untuk masuk ke akun Anda, selain NIM.')),
+  h('div', { class: 'field' }, h('label', {}, 'Kode verifikasi email'), code, codeHint), idf.nodes, field('Berkas bukti kelulusan', file, DOC_HINT),
   pinField('Buat PIN', pin, '6–32 karakter, jangan berupa angka berurutan atau berulang.'), pinField('Konfirmasi PIN', pin2), btn,
   h('p', { class: 'sub', style: 'margin:12px 0 0;font-size:12px' }, 'Lupa PIN? Datang ke loket dan minta admin mereset PIN Anda.'));
   // Tanda bintang merah pada setiap isian wajib (semua isian di form daftar wajib).
