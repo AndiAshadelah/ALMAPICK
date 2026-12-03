@@ -167,20 +167,20 @@ function loginForm() {
 }
 function forgotPinModal() {
   const err = errBox();
-  const id = h('input', { required: true, maxlength: 120, autocapitalize: 'none', spellcheck: 'false', autocomplete: 'username', placeholder: 'NIM atau email terdaftar' });
+  const id = h('input', { type: 'email', required: true, maxlength: 120, autocapitalize: 'none', spellcheck: 'false', autocomplete: 'email', placeholder: 'nama@email.com' });
   const btn = h('button', { class: 'btn block', type: 'submit' }, 'Kirim tautan reset');
   const body = h('div');
   const form = h('form', { onsubmit: async (e) => {
     e.preventDefault(); err.hidden = true; btn.disabled = true;
     try {
-      await api('POST', '/auth/forgot', { id: id.value.trim() });
+      await api('POST', '/auth/forgot', { email: id.value.trim() });
       mount(body, closeBtn(), h('h3', {}, 'Cek email Anda'),
-        h('p', { class: 'sub' }, 'Jika NIM atau email itu terdaftar, tautan untuk membuat PIN baru sudah dikirim ke email akun tersebut. Tautan berlaku 30 menit dan hanya bisa dipakai sekali. Periksa juga folder spam.'),
+        h('p', { class: 'sub' }, 'Jika email itu terdaftar, tautan untuk membuat PIN baru sudah dikirim ke email akun tersebut. Tautan berlaku 30 menit dan hanya bisa dipakai sekali. Periksa juga folder spam.'),
         h('button', { class: 'btn block', onclick: () => authModal('masuk') }, 'Kembali ke Masuk'));
     } catch (x) { showErr(err, x.message); btn.disabled = false; }
-  } }, err, field('NIM atau Email', id), btn);
+  } }, err, field('Email', id, 'Gunakan email yang Anda daftarkan.'), btn);
   mount(body, closeBtn(), h('h3', {}, 'Lupa PIN?'),
-    h('p', { class: 'sub' }, 'Masukkan NIM atau email akun Anda. Kami mengirim tautan untuk membuat PIN baru ke email yang terdaftar.'),
+    h('p', { class: 'sub' }, 'Masukkan email akun Anda. Kami mengirim tautan untuk membuat PIN baru ke email yang terdaftar.'),
     form,
     h('div', { class: 'note', style: 'margin-top:14px' }, 'Akun belum punya email, atau email tidak masuk? Datang ke loket dan minta admin mereset PIN Anda (menu Mahasiswa, tombol Reset PIN).'));
   openModal(body);
