@@ -98,6 +98,18 @@ function db(): PDO
           expires_at INTEGER NOT NULL
         )');
         $pdo->exec('PRAGMA user_version = 3;');
+        $ver = 3;
+    }
+    // Versi 4: kode verifikasi email untuk pendaftaran.
+    if ($ver < 4) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS email_verifications (
+          email TEXT PRIMARY KEY,
+          code_hash TEXT NOT NULL,
+          expires_at INTEGER NOT NULL,
+          tries INTEGER NOT NULL DEFAULT 0,
+          sent_at INTEGER NOT NULL
+        )');
+        $pdo->exec('PRAGMA user_version = 4;');
     }
     return $pdo;
 }
