@@ -69,6 +69,35 @@ function mailLog(string $status, string $to, string $subject, string $body): voi
     @file_put_contents(DATA_DIR . '/outbox.log', $line, FILE_APPEND | LOCK_EX);
 }
 
+/** Kirim lewat API HTTP Brevo (port 443; tidak butuh SMTP). */
+function brevoSend(string $apiKey, array $cfg, string $to, string $name, string $subject, string $body): void
+{
+    $from = (string) (getenv('MAIL_FROM') ?: ($cfg['from'] ?? ''));
+    $fromName = (string) (getenv('MAIL_FROM_NAME') ?: ($cfg['fromName'] ?? 'AlmaPick UNM'));
+    if ($from === '') throw new RuntimeException('MAIL_FROM belum diatur.');
+    $payload = json_encode([
+        'sender' => ['name' => $fromName, 'email' => $from],
+        'to' => [['email' => $to, 'name' => $name !== '' ? $name : $to]],
+        'subject' => $subject,
+        'textContent' => $body,
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_HTTPHEADER => ['accept: application/json', 'content-type: application/json', 'api-key: ' . $apiKey],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    $res = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($res === false) throw new RuntimeException('Brevo tidak terjangkau: ' . $err);
+    if ($code < 200 || $code >= 300) throw new RuntimeException("Brevo menolak (HTTP $code): " . substr((string) $res, 0, 300));
+}
+
 function sendMailNow(string $to, string $name, string $subject, string $body): bool
 {
     $cfg = mailConfig();
