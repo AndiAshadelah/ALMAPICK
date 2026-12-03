@@ -116,6 +116,30 @@ route('GET', '/public/overview', null, function (array $c) {
 });
 
 // ---------- AUTH ----------
+// Verifikasi email sebelum mendaftar: kirim kode 6 digit ke alamat yang diisi.
+route('POST', '/auth/email-code', null, function (array $c) {
+    $email = cleanEmail($c['body']['email'] ?? null);
+    $key = 'ev:' . $c['ip'];
+    guard($key, 6);
+    if (one('SELECT 1 FROM users WHERE email = ?', [$email])) {
+        throw new HttpError(409, 'Email ini sudah dipakai akun lain. Gunakan email yang berbeda.');
+    }
+    $prev = one('SELECT sent_at FROM email_verifications WHERE email = ?', [$email]);
+    if ($prev && nowMs() - (int) $prev['sent_at'] < EMAIL_CODE_COOLDOWN_MS) {
+        throw new HttpError(429, 'Kode baru saja dikirim. Tunggu 1 menit sebelum meminta lagi.');
+    }
+    failAttempt($key); // maks. 6 permintaan per 10 menit per alamat IP
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    q('INSERT INTO email_verifications(email, code_hash, expires_at, tries, sent_at) VALUES (?,?,?,0,?)
+       ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0, sent_at = excluded.sent_at',
+        [$email, hash('sha256', $code . '|' . $email), nowMs() + EMAIL_CODE_MS, nowMs()]);
+    queueMail($email, '', 'AlmaPick UNM: kode verifikasi email',
+        "Halo,\n\nKode verifikasi email untuk pendaftaran AlmaPick UNM Anda:\n\n    $code\n\n"
+        . "Kode berlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.\n"
+        . "Jika Anda tidak merasa mendaftar, abaikan email ini.\n\nSalam,\nAlmaPick UNM");
+    return ['ok' => true];
+});
+
 route('POST', '/auth/register', null, function (array $c) {
     $b = $c['body'];
     $nim = str($b['nim'] ?? null, 20, 'NIM');
@@ -135,6 +159,16 @@ route('POST', '/auth/register', null, function (array $c) {
         failAttempt($key);
         throw new HttpError(409, 'Email ini sudah dipakai akun lain. Gunakan email yang berbeda.');
     }
+    // Email harus terverifikasi: kode 6 digit yang dikirim ke alamat ini.
+    $code = preg_replace('/\s+/', '', (string) ($b['emailCode'] ?? ''));
+    if (!preg_match('/^[0-9]{6}$/D', $code)) throw bad('Masukkan kode verifikasi 6 digit yang dikirim ke email Anda.');
+    $ev = one('SELECT * FROM email_verifications WHERE email = ?', [$email]);
+    if (!$ev || (int) $ev['expires_at'] < nowMs()) throw bad('Kode verifikasi belum diminta atau sudah kedaluwarsa. Klik "Kirim kode" untuk meminta kode baru.');
+    if ((int) $ev['tries'] >= EMAIL_CODE_MAX_TRIES) throw new HttpError(429, 'Terlalu banyak salah memasukkan kode. Minta kode baru.');
+    if (!hash_equals((string) $ev['code_hash'], hash('sha256', $code . '|' . $email))) {
+        q('UPDATE email_verifications SET tries = tries + 1 WHERE email = ?', [$email]);
+        throw bad('Kode verifikasi salah.');
+    }
     failAttempt($key); // setiap pendaftaran dihitung agar tidak bisa dipakai untuk membanjiri server
     $file = writeDoc($doc);
     try {
@@ -150,6 +184,7 @@ route('POST', '/auth/register', null, function (array $c) {
         deleteDoc($file);
         throw $e;
     }
+    q('DELETE FROM email_verifications WHERE email = ?', [$email]);
     notify($uid, 'Pendaftaran diterima. Petugas akan mencocokkan data Anda dengan berkas yang diunggah. Anda bisa memilih jadwal setelah data diverifikasi.');
     startSession($uid);
     return ['ok' => true];
